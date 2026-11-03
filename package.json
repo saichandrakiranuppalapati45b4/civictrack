@@ -9,6 +9,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:db": "tsx scripts/test-db-connection.ts",
     "seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
