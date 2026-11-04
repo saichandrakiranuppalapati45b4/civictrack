@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "outline" | "danger" | "ghost";
-  size?: "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg";
   isLoading?: boolean;
 }
 
@@ -19,26 +19,28 @@ export function Button({
 }: ButtonProps) {
   const variantStyles = {
     primary:
-      "bg-primary hover:bg-primary-hover text-white shadow-sm border border-primary",
+      "bg-primary hover:bg-primary-hover active:bg-blue-800 text-white shadow-xs border border-primary/90 focus-visible:ring-2 focus-visible:ring-primary/25",
     secondary:
-      "bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200",
+      "bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 border border-slate-200/80 focus-visible:ring-2 focus-visible:ring-slate-400/20",
     outline:
-      "bg-transparent hover:bg-slate-50 text-slate-700 border border-slate-300",
+      "bg-surface hover:bg-slate-50/90 active:bg-slate-100 text-slate-700 border border-slate-300 shadow-xs focus-visible:ring-2 focus-visible:ring-primary/20",
     danger:
-      "bg-rose-600 hover:bg-rose-700 text-white shadow-sm border border-rose-600",
-    ghost: "bg-transparent hover:bg-slate-100 text-slate-600 border-none",
+      "bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white shadow-xs border border-rose-600 focus-visible:ring-2 focus-visible:ring-rose-500/25",
+    ghost:
+      "bg-transparent hover:bg-slate-100/80 active:bg-slate-200 text-slate-600 border-none",
   };
 
   const sizeStyles = {
-    sm: "h-8 px-3 text-xs rounded-md",
-    md: "h-9 px-4 text-sm rounded-lg",
-    lg: "h-11 px-6 text-base rounded-lg",
+    xs: "h-7 px-2.5 text-[11px] rounded-md gap-1 font-medium",
+    sm: "h-8 px-3 text-xs rounded-lg gap-1.5 font-medium",
+    md: "h-9 px-4 text-xs sm:text-sm rounded-lg gap-2 font-medium",
+    lg: "h-11 px-5 text-sm sm:text-base rounded-xl gap-2 font-semibold",
   };
 
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 disabled:pointer-events-none select-none",
+        "inline-flex items-center justify-center transition-all duration-150 focus:outline-none disabled:opacity-50 disabled:pointer-events-none select-none cursor-pointer",
         variantStyles[variant],
         sizeStyles[size],
         className
@@ -49,7 +51,7 @@ export function Button({
       {isLoading ? (
         <span className="flex items-center gap-2">
           <svg
-            className="animate-spin h-4 w-4 text-current"
+            className="animate-spin h-3.5 w-3.5 text-current"
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
             viewBox="0 0 24 24"

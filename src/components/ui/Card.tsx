@@ -3,13 +3,15 @@ import { cn } from "@/lib/utils";
 
 interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
+  hoverEffect?: boolean;
 }
 
-export function Card({ className, children, ...props }: CardProps) {
+export function Card({ className, children, hoverEffect = false, ...props }: CardProps) {
   return (
     <div
       className={cn(
-        "bg-surface rounded-xl border border-border shadow-sm p-5",
+        "bg-surface rounded-xl border border-slate-200/85 shadow-card p-5 transition-all duration-200",
+        hoverEffect && "hover:shadow-card-hover hover:border-slate-300",
         className
       )}
       {...props}
@@ -26,7 +28,10 @@ export function CardHeader({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex items-center justify-between pb-4 mb-4 border-b border-border/60", className)}
+      className={cn(
+        "flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100",
+        className
+      )}
       {...props}
     >
       {children}
@@ -41,7 +46,7 @@ export function CardTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn("text-base font-semibold text-slate-900 tracking-tight", className)}
+      className={cn("font-heading text-base font-bold text-slate-900 tracking-tight", className)}
       {...props}
     >
       {children}
@@ -56,7 +61,7 @@ export function CardDescription({
 }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
     <p
-      className={cn("text-xs text-slate-500 mt-0.5", className)}
+      className={cn("text-xs text-slate-500 font-normal mt-0.5 leading-relaxed", className)}
       {...props}
     >
       {children}

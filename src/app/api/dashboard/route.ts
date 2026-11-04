@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import { Project, Alert, ProgressUpdate } from "@/models";
+import { Project, Alert, ProgressUpdate, User, Vendor } from "@/models";
 import { requireAuth, AuthError } from "@/lib/auth/session";
 import { analyzeProjectHealth } from "@/lib/calculations";
+
+// Ensure related Mongoose models are registered for populate queries
+void [User, Vendor];
 
 export async function GET() {
   try {
@@ -93,12 +96,13 @@ export async function GET() {
       completionSum += p.completionPercentage || 0;
 
       // Group by category for budget chart
-      if (!categoryBudgets[p.category]) {
-        categoryBudgets[p.category] = { allocated: 0, spent: 0, count: 0 };
+      const categoryKey = p.category || "GENERAL";
+      if (!categoryBudgets[categoryKey]) {
+        categoryBudgets[categoryKey] = { allocated: 0, spent: 0, count: 0 };
       }
-      categoryBudgets[p.category].allocated += p.allocatedBudget || 0;
-      categoryBudgets[p.category].spent += p.spentBudget || 0;
-      categoryBudgets[p.category].count += 1;
+      categoryBudgets[categoryKey].allocated += p.allocatedBudget || 0;
+      categoryBudgets[categoryKey].spent += p.spentBudget || 0;
+      categoryBudgets[categoryKey].count += 1;
 
       return {
         ...p,
@@ -120,7 +124,7 @@ export async function GET() {
     // Budget utilization chart data by category
     const budgetChartData = Object.entries(categoryBudgets).map(
       ([category, data]) => ({
-        category: category.replace(/_/g, " "),
+        category: (category || "GENERAL").replace(/_/g, " "),
         allocated: data.allocated,
         spent: data.spent,
         projectsCount: data.count,
@@ -128,11 +132,14 @@ export async function GET() {
     );
 
     // Completion chart comparison (actual vs expected progress)
-    const completionChartData = enrichedProjects.slice(0, 8).map((p) => ({
-      name: p.name.length > 20 ? p.name.slice(0, 18) + "…" : p.name,
-      actualProgress: p.completionPercentage,
-      expectedProgress: p.health.expectedProgress,
-    }));
+    const completionChartData = enrichedProjects.slice(0, 8).map((p) => {
+      const projName = p.name || "Untitled Project";
+      return {
+        name: projName.length > 20 ? projName.slice(0, 18) + "…" : projName,
+        actualProgress: p.completionPercentage || 0,
+        expectedProgress: p.health?.expectedProgress || 0,
+      };
+    });
 
     // Upcoming deadlines (within next 45 days or overdue, sorted by deadline asc)
     const upcomingDeadlines = enrichedProjects
@@ -188,9 +195,14 @@ export async function GET() {
         { status: error.statusCode }
       );
     }
-    console.error("GET /api/dashboard error:", error);
+    const errorMessage =
+      error instanceof Error ? error.message : "Failed to generate dashboard data";
+    console.error("GET /api/dashboard failed:", error instanceof Error ? error.stack || error.message : error);
     return NextResponse.json(
-      { success: false, error: "Failed to generate dashboard data" },
+      {
+        success: false,
+        error: errorMessage,
+      },
       { status: 500 }
     );
   }

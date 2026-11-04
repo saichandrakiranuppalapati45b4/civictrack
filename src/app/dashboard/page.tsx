@@ -41,6 +41,10 @@ export default function DashboardPage() {
     try {
       // 1. Get current user session
       const meRes = await fetch("/api/auth/me");
+      if (meRes.status === 401) {
+        router.push("/login");
+        return;
+      }
       if (meRes.ok) {
         const meData = await meRes.json();
         setCurrentUser(meData.user);
@@ -53,15 +57,24 @@ export default function DashboardPage() {
           router.push("/login");
           return;
         }
-        throw new Error("Failed to load dashboard metrics");
+        let serverError = "Failed to load dashboard metrics";
+        try {
+          const errData = await dashRes.json();
+          if (errData?.error) {
+            serverError = errData.error;
+          }
+        } catch {
+          // If response is not JSON
+        }
+        throw new Error(serverError);
       }
 
       const dashData = (await dashRes.json()) as DashboardResponse;
       setData(dashData);
+      setLoading(false);
     } catch (err: unknown) {
-      console.error(err);
+      console.error("Dashboard fetch error:", err);
       setError(err instanceof Error ? err.message : "An error occurred");
-    } finally {
       setLoading(false);
     }
   }, [router]);
@@ -91,12 +104,28 @@ export default function DashboardPage() {
   if (error || !data) {
     return (
       <DashboardShell pageTitle="Executive Dashboard" currentUser={currentUser}>
-        <div className="p-6 bg-rose-50 border border-rose-200 rounded-xl text-rose-700">
-          <h3 className="font-semibold text-sm mb-1">Failed to load dashboard data</h3>
-          <p className="text-xs mb-4">{error || "Unknown server error"}</p>
-          <Button onClick={fetchDashboard} variant="secondary" size="sm">
-            Try Again
-          </Button>
+        <div className="max-w-2xl mx-auto py-12">
+          <div className="p-6 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-rose-600 mt-0.5 shrink-0" />
+              <div>
+                <h3 className="font-semibold text-sm text-rose-900">
+                  Unable to Load Dashboard Metrics
+                </h3>
+                <p className="text-xs text-rose-700 mt-1 leading-relaxed">
+                  {error || "An unexpected error occurred while communicating with the municipal database."}
+                </p>
+              </div>
+            </div>
+            <div className="pt-2 flex gap-3">
+              <Button onClick={fetchDashboard} variant="secondary" size="sm">
+                Try Again
+              </Button>
+              <Button onClick={() => router.push("/login")} variant="outline" size="sm">
+                Re-authenticate
+              </Button>
+            </div>
+          </div>
         </div>
       </DashboardShell>
     );

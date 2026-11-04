@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "CivicTrack — Municipal Project, Vendor & Asset Monitoring Platform",
+  title: "CivicTrack — Municipal Infrastructure & Project Monitoring Platform",
   description:
-    "Professional municipal administration dashboard for infrastructure projects, vendor tracking, capital budgets, and field progress.",
+    "Enterprise-grade municipal administration dashboard for infrastructure projects, vendor tracking, capital budgets, and field progress.",
 };
 
 export default function RootLayout({

@@ -8,6 +8,32 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: [
+          "var(--font-inter)",
+          "Inter",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "Segoe UI",
+          "Roboto",
+          "sans-serif",
+        ],
+        heading: [
+          "var(--font-manrope)",
+          "Manrope",
+          "var(--font-inter)",
+          "Inter",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "Segoe UI",
+          "sans-serif",
+        ],
+      },
+      boxShadow: {
+        card: "0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.03)",
+        "card-hover": "0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04)",
+        dropdown: "0 10px 25px -3px rgba(15, 23, 42, 0.1), 0 4px 6px -4px rgba(15, 23, 42, 0.05)",
+      },
       colors: {
         background: "#F8FAFC",
         surface: "#FFFFFF",
@@ -34,6 +60,16 @@ export default {
           500: "#3B82F6",
           600: "#2563EB",
           700: "#1D4ED8",
+        },
+        brand: {
+          50: "#F0F7FF",
+          100: "#E0EFFF",
+          200: "#BAE0FF",
+          500: "#2563EB",
+          600: "#1D4ED8",
+          700: "#1E40AF",
+          800: "#1E3A8A",
+          900: "#172554",
         },
         success: {
           DEFAULT: "#16A34A",

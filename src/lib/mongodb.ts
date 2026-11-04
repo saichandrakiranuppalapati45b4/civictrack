@@ -1,6 +1,33 @@
+import dns from "dns";
 import mongoose from "mongoose";
 
-const DATABASE_NAME = "civictrack";
+const DATABASE_NAME = process.env.MONGODB_DB_NAME || "CivicTrack";
+
+/**
+ * Bootstrap DNS resolvers to public servers (Google, Cloudflare).
+ * Required in WSL2 and certain CI environments where the default system
+ * resolver cannot perform SRV lookups for MongoDB Atlas connection strings.
+ * Called both at module load and inside connectMongoDB() to guarantee the
+ * setting is active regardless of Next.js module evaluation order.
+ */
+function ensureDnsBootstrap(): void {
+  try {
+    if (typeof dns.setServers === "function") {
+      const current = dns.getServers();
+      const hasPublic = current.some(
+        (s) => s === "8.8.8.8" || s === "1.1.1.1"
+      );
+      if (!hasPublic) {
+        dns.setServers(["8.8.8.8", "1.1.1.1", "8.8.4.4"]);
+      }
+    }
+  } catch {
+    // Fallback to default resolver if restricted
+  }
+}
+
+// Run at module load for standalone scripts
+ensureDnsBootstrap();
 
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -25,6 +52,7 @@ if (!globalThis.mongooseCache) {
  * Uses globalThis to prevent duplicate connections during Next.js hot module reloading.
  */
 export async function connectMongoDB(): Promise<typeof mongoose> {
+  ensureDnsBootstrap();
   const uri = process.env.MONGODB_URI;
 
   if (!uri) {

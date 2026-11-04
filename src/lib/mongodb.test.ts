@@ -32,7 +32,7 @@ describe("MongoDB Connection & Health Utilities", () => {
     const health = await checkDatabaseHealth();
     expect(health.isConnected).toBe(false);
     expect(health.status).toBe("disconnected");
-    expect(health.databaseName).toBe("civictrack");
+    expect(health.databaseName.toLowerCase()).toBe("civictrack");
     expect(health.error).toBeDefined();
 
     // Ensure the sensitive password was sanitized
@@ -66,7 +66,7 @@ describe("MongoDB Connection & Health Utilities", () => {
     const health = await checkDatabaseHealth();
     expect(health.isConnected).toBe(true);
     expect(health.status).toBe("connected");
-    expect(health.databaseName).toBe("civictrack");
+    expect(health.databaseName.toLowerCase()).toBe("civictrack");
     expect(typeof health.latencyMs).toBe("number");
   });
 });
