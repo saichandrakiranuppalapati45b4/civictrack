@@ -16,12 +16,18 @@ import {
   FileCheck2,
   ListTodo,
   Plus,
+  Camera,
+  Crosshair,
+  X,
 } from "lucide-react";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { StatusBadge, HealthBadge, PriorityBadge, Badge } from "@/components/ui/Badge";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Button } from "@/components/ui/Button";
+import { AttachmentGallery } from "@/components/ui/AttachmentGallery";
+import { LocationCoordinatePicker } from "@/components/gis/LocationCoordinatePicker";
+import { formatCoordinates } from "@/lib/gis/validation";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { ProjectItem, UserSession, TaskItem, ProgressUpdateItem, AlertItem } from "@/types";
 
@@ -44,6 +50,9 @@ export default function ProjectDetailsPage() {
   const [newPercentage, setNewPercentage] = useState(0);
   const [newNotes, setNewNotes] = useState("");
   const [isSubmittingProgress, setIsSubmittingProgress] = useState(false);
+
+  // Geographic coordinates edit modal
+  const [showCoordinatesModal, setShowCoordinatesModal] = useState(false);
 
   const fetchProjectDetails = useCallback(async () => {
     setLoading(true);
@@ -132,6 +141,26 @@ export default function ProjectDetailsPage() {
     }
   };
 
+  const handleSaveCoordinates = async (coords: {
+    latitude: number;
+    longitude: number;
+    location?: string;
+  }) => {
+    const res = await fetch(`/api/projects/${id}/coordinates`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(coords),
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || "Failed to update project coordinates");
+    }
+
+    fetchProjectDetails();
+    setShowCoordinatesModal(false);
+  };
+
   if (loading) {
     return (
       <DashboardShell pageTitle="Project Details" currentUser={currentUser}>
@@ -194,6 +223,11 @@ export default function ProjectDetailsPage() {
               {project.isDemo && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-700 tracking-wider">
                   DEMONSTRATION RECORD
+                </span>
+              )}
+              {project.projectCode && (
+                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-300 tracking-wider">
+                  {project.projectCode}
                 </span>
               )}
               <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -426,10 +460,96 @@ export default function ProjectDetailsPage() {
                 </div>
               )}
             </Card>
+
+            {/* Field Evidence & Site Inspection Media */}
+            {project.attachments && project.attachments.length > 0 && (
+              <Card className="p-5">
+                <CardHeader className="p-0 pb-3 mb-3 border-b border-border/60">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Camera className="w-4 h-4 text-primary" />
+                      <CardTitle>Field Evidence &amp; Visual Telemetry ({project.attachments.length})</CardTitle>
+                    </div>
+                  </div>
+                </CardHeader>
+                <AttachmentGallery
+                  attachments={project.attachments}
+                  currentUser={currentUser}
+                  onAttachmentDeleted={() => fetchProjectDetails()}
+                />
+              </Card>
+            )}
           </div>
 
           {/* Right Column (1 col): Contractor, Official & Alerts */}
           <div className="space-y-6">
+            {/* Geographic Location & GIS Site Map */}
+            <Card className="p-5">
+              <div className="flex items-center justify-between mb-3 pb-2 border-b border-border/60">
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-primary" />
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Geographic Location &amp; GIS
+                  </h4>
+                </div>
+                {currentUser && currentUser.role !== "FIELD_STAFF" && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCoordinatesModal(true)}
+                    className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+                  >
+                    <Crosshair className="w-3.5 h-3.5" />
+                    {project.coordinates?.latitude ? "Edit GPS" : "Set GPS"}
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-2.5 text-xs">
+                <div>
+                  <span className="text-slate-400 text-[11px] block">Location Address</span>
+                  <span className="font-semibold text-slate-900 block">
+                    {project.location}
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-slate-400 text-[11px] block">GPS Coordinates</span>
+                  <span className="font-mono text-slate-700 block font-medium">
+                    {formatCoordinates(
+                      project.coordinates?.latitude,
+                      project.coordinates?.longitude
+                    )}
+                  </span>
+                </div>
+
+                {/* Map Preview if georeferenced */}
+                {project.coordinates?.latitude && project.coordinates?.longitude ? (
+                  <div className="pt-1">
+                    <LocationCoordinatePicker
+                      initialLatitude={project.coordinates.latitude}
+                      initialLongitude={project.coordinates.longitude}
+                      readOnly={true}
+                    />
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center text-xs text-slate-500 space-y-2">
+                    <p>Scheme has not been georeferenced with GPS coordinates yet.</p>
+                    {currentUser && currentUser.role !== "FIELD_STAFF" && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setShowCoordinatesModal(true)}
+                        className="text-xs"
+                      >
+                        <MapPin className="w-3.5 h-3.5 mr-1" />
+                        Georeference on Map
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </Card>
+
             {/* Assigned Contractor Card */}
             <Card className="p-5">
               <div className="flex items-center gap-2 mb-3 pb-2 border-b border-border/60">
@@ -646,6 +766,45 @@ export default function ProjectDetailsPage() {
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* Coordinate Edit Modal */}
+      {showCoordinatesModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <Card className="w-full max-w-xl bg-surface shadow-2xl relative my-8 border border-border">
+            <div className="flex items-center justify-between p-5 border-b border-border bg-slate-50/70">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-blue-100 text-primary flex items-center justify-center">
+                  <MapPin className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-slate-900">
+                    Georeference Municipal Scheme
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {project.name}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCoordinatesModal(false)}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-md"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5">
+              <LocationCoordinatePicker
+                initialLatitude={project.coordinates?.latitude}
+                initialLongitude={project.coordinates?.longitude}
+                initialLocation={project.location}
+                onSave={handleSaveCoordinates}
+              />
+            </div>
+          </Card>
         </div>
       )}
     </DashboardShell>

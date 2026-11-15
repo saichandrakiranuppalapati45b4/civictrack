@@ -6,8 +6,10 @@ export interface ITask extends Document {
   description?: string;
   assignedTo?: Types.ObjectId;
   status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "BLOCKED";
+  startDate?: Date;
   dueDate?: Date;
-  priority: "LOW" | "MEDIUM" | "HIGH";
+  completionPercentage?: number;
+  priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
   isDemo?: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -34,10 +36,17 @@ const TaskSchema = new Schema<ITask>(
       default: "PENDING",
       index: true,
     },
+    startDate: { type: Date },
     dueDate: { type: Date },
+    completionPercentage: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 100,
+    },
     priority: {
       type: String,
-      enum: ["LOW", "MEDIUM", "HIGH"],
+      enum: ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
       default: "MEDIUM",
     },
     isDemo: { type: Boolean, default: false },

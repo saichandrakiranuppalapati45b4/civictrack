@@ -2,12 +2,14 @@ import mongoose, { Document, Model, Schema, Types } from "mongoose";
 
 export interface IMaintenance extends Document {
   assetId: Types.ObjectId;
-  type: "SCHEDULED" | "EMERGENCY" | "INSPECTION";
+  type: "SCHEDULED" | "EMERGENCY" | "INSPECTION" | "PREVENTIVE" | "CORRECTIVE";
   description: string;
   scheduledDate: Date;
   completedDate?: Date;
   cost: number;
-  status: "PENDING" | "IN_PROGRESS" | "COMPLETED";
+  status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "SCHEDULED" | "CANCELLED";
+  performedBy?: Types.ObjectId;
+  responsiblePerson?: string;
   isDemo?: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -23,7 +25,7 @@ const MaintenanceSchema = new Schema<IMaintenance>(
     },
     type: {
       type: String,
-      enum: ["SCHEDULED", "EMERGENCY", "INSPECTION"],
+      enum: ["SCHEDULED", "EMERGENCY", "INSPECTION", "PREVENTIVE", "CORRECTIVE"],
       default: "SCHEDULED",
     },
     description: { type: String, required: true, trim: true },
@@ -32,10 +34,16 @@ const MaintenanceSchema = new Schema<IMaintenance>(
     cost: { type: Number, default: 0, min: 0 },
     status: {
       type: String,
-      enum: ["PENDING", "IN_PROGRESS", "COMPLETED"],
+      enum: ["PENDING", "IN_PROGRESS", "COMPLETED", "SCHEDULED", "CANCELLED"],
       default: "PENDING",
       index: true,
     },
+    performedBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      index: true,
+    },
+    responsiblePerson: { type: String, trim: true },
     isDemo: { type: Boolean, default: false },
   },
   {

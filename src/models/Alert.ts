@@ -4,7 +4,8 @@ export interface IAlert extends Document {
   projectId?: Types.ObjectId;
   severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
   title: string;
-  message: string;
+  message?: string;
+  description?: string;
   isResolved: boolean;
   resolvedAt?: Date;
   resolvedBy?: Types.ObjectId;
@@ -27,7 +28,8 @@ const AlertSchema = new Schema<IAlert>(
       index: true,
     },
     title: { type: String, required: true, trim: true },
-    message: { type: String, required: true, trim: true },
+    message: { type: String, trim: true },
+    description: { type: String, trim: true },
     isResolved: { type: Boolean, default: false, index: true },
     resolvedAt: { type: Date },
     resolvedBy: {

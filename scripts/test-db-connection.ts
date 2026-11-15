@@ -19,12 +19,32 @@ if (fs.existsSync(envPath)) {
   });
 }
 
+import mongoose from "mongoose";
 import { checkDatabaseHealth } from "../src/lib/mongodb";
 
 async function run() {
-  console.log("Checking database connectivity via checkDatabaseHealth()...");
-  const result = await checkDatabaseHealth();
-  console.log("Result:", JSON.stringify(result, null, 2));
+  const timeout = setTimeout(() => {
+    console.error("Database health check timed out after 8000ms");
+    process.exit(1);
+  }, 8000);
+
+  try {
+    console.log("Checking database connectivity via checkDatabaseHealth()...");
+    const result = await checkDatabaseHealth();
+    console.log("Result:", JSON.stringify(result, null, 2));
+    clearTimeout(timeout);
+    await mongoose.disconnect();
+    process.exit(result.isConnected ? 0 : 1);
+  } catch (err) {
+    clearTimeout(timeout);
+    console.error("Health check error:", err);
+    try {
+      await mongoose.disconnect();
+    } catch {
+      // ignore
+    }
+    process.exit(1);
+  }
 }
 
 run();

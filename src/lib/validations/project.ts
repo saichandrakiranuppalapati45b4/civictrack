@@ -29,6 +29,7 @@ export const createProjectSchema = z
       .min(3, "Project name must be at least 3 characters")
       .max(150, "Project name cannot exceed 150 characters")
       .trim(),
+    projectCode: z.string().max(50).trim().optional(),
     description: z
       .string()
       .min(10, "Description must be at least 10 characters")
@@ -96,6 +97,7 @@ export const createProjectSchema = z
 export const updateProjectSchema = z
   .object({
     name: z.string().min(3).max(150).trim().optional(),
+    projectCode: z.string().max(50).trim().optional(),
     description: z.string().min(10).max(3000).trim().optional(),
     category: z.enum(PROJECT_CATEGORIES).optional(),
     location: z.string().min(2).max(200).trim().optional(),

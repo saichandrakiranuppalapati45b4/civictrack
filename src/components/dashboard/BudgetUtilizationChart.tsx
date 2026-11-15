@@ -47,7 +47,12 @@ export function BudgetUtilizationChart({ data }: { data: BudgetData[] }) {
           />
           <YAxis
             tick={{ fill: "#64748B", fontSize: 11 }}
-            tickFormatter={(val) => `$${val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val}`}
+            tickFormatter={(val) => {
+              if (val >= 10000000) return `₹${(val / 10000000).toFixed(1)}Cr`;
+              if (val >= 100000) return `₹${(val / 100000).toFixed(0)}L`;
+              if (val >= 1000) return `₹${(val / 1000).toFixed(0)}k`;
+              return `₹${val}`;
+            }}
           />
           <Tooltip
             contentStyle={{

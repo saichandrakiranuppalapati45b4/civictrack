@@ -25,6 +25,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonCard } from "@/components/ui/LoadingState";
 import { ProjectCompletionChart } from "@/components/dashboard/ProjectCompletionChart";
 import { BudgetUtilizationChart } from "@/components/dashboard/BudgetUtilizationChart";
+import { DashboardMap } from "@/components/gis/DashboardMap";
+import { GeoJsonImportModal } from "@/components/gis/GeoJsonImportModal";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { DashboardResponse, UserSession, AlertItem, ProgressUpdateItem } from "@/types";
 
@@ -34,6 +36,7 @@ export default function DashboardPage() {
   const [currentUser, setCurrentUser] = useState<UserSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   const fetchDashboard = useCallback(async () => {
     setLoading(true);
@@ -234,20 +237,21 @@ export default function DashboardPage() {
             <p className="text-[11px] text-slate-400 mt-1">&gt;10% Lag or Overdue</p>
           </Card>
 
-          {/* 5. Total Allocated Budget */}
+          {/* 5. Total Allocated & Remaining Budget */}
           <Card className="p-4 bg-surface">
             <div className="flex items-center justify-between text-slate-500 mb-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Total Budget
+                Capital Budget
               </span>
               <DollarSign className="w-4 h-4 text-slate-400" />
             </div>
             <div className="text-lg sm:text-xl font-bold text-slate-900 truncate">
               {formatCurrency(summary.totalAllocatedBudget)}
             </div>
-            <p className="text-[11px] text-slate-400 mt-1">
-              Spent: {formatCurrency(summary.totalSpentBudget)}
-            </p>
+            <div className="text-[11px] text-slate-500 mt-1 flex flex-col gap-0.5">
+              <span>Disbursed: <strong className="text-slate-700">{formatCurrency(summary.totalSpentBudget)}</strong></span>
+              <span>Remaining: <strong className="text-emerald-700">{formatCurrency(summary.totalRemainingBudget ?? Math.max(0, summary.totalAllocatedBudget - summary.totalSpentBudget))}</strong></span>
+            </div>
           </Card>
 
           {/* 6. Overall Completion */}
@@ -269,6 +273,12 @@ export default function DashboardPage() {
             />
           </Card>
         </div>
+
+        {/* Section: Municipal GIS Telemetry & Interactive Map */}
+        <DashboardMap
+          currentUser={currentUser}
+          onOpenImportModal={() => setShowImportModal(true)}
+        />
 
         {/* Section A & Visual Analytics (Charts) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -578,6 +588,14 @@ export default function DashboardPage() {
           </Card>
         </div>
       </div>
+
+      {/* Verified Ward Boundary Import Modal */}
+      <GeoJsonImportModal
+        isOpen={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        onImportSuccess={() => fetchDashboard()}
+        currentUser={currentUser}
+      />
     </DashboardShell>
   );
 }

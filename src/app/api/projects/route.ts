@@ -174,6 +174,7 @@ export async function POST(request: NextRequest) {
 
     const newProject = await Project.create({
       name: data.name,
+      projectCode: data.projectCode || `VMC-PRJ-${Date.now().toString().slice(-4)}`,
       description: data.description,
       category: data.category,
       location: data.location,

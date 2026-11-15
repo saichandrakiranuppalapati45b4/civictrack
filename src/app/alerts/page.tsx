@@ -66,7 +66,7 @@ export default function AlertsPage() {
                 </div>
 
                 <p className="text-xs text-slate-700 leading-relaxed mb-3">
-                  {alert.message}
+                  {alert.message || alert.description}
                 </p>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-border/60 text-xs">

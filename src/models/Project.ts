@@ -20,6 +20,7 @@ export type ProjectPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 
 export interface IProject extends Document {
   name: string;
+  projectCode?: string;
   description: string;
   category: ProjectCategory;
   location: string;
@@ -47,6 +48,7 @@ export interface IProject extends Document {
 const ProjectSchema = new Schema<IProject>(
   {
     name: { type: String, required: true, trim: true, index: true },
+    projectCode: { type: String, trim: true, index: true },
     description: { type: String, required: true, trim: true },
     category: {
       type: String,

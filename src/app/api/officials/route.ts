@@ -1,17 +1,21 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { User } from "@/models";
 import { requireAuth, AuthError } from "@/lib/auth/session";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     await requireAuth();
     await connectDB();
 
-    const officials = await User.find({
-      isActive: true,
-      role: { $in: ["ADMIN", "OFFICIAL"] },
-    })
+    const { searchParams } = new URL(request.url);
+    const all = searchParams.get("all") === "true";
+
+    const query = all
+      ? { isActive: true }
+      : { isActive: true, role: { $in: ["ADMIN" as const, "OFFICIAL" as const] } };
+
+    const officials = await User.find(query)
       .select("name email department role")
       .sort({ name: 1 })
       .lean();

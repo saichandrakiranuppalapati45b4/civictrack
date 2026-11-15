@@ -6,3 +6,5 @@ export * from "./ProgressUpdate";
 export * from "./Asset";
 export * from "./Maintenance";
 export * from "./Alert";
+export * from "./Attachment";
+export * from "./WardBoundary";

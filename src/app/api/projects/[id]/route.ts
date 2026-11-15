@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
-import { Project, Task, ProgressUpdate, Alert, Vendor, User } from "@/models";
+import { Project, Task, ProgressUpdate, Alert, Vendor, User, Attachment } from "@/models";
 import { requireAuth, AuthError } from "@/lib/auth/session";
 import { updateProjectSchema } from "@/lib/validations/project";
 import { analyzeProjectHealth } from "@/lib/calculations";
+import { generatePresignedViewUrl } from "@/lib/storage/s3";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -42,15 +43,43 @@ export async function GET(
       );
     }
 
-    // Retrieve related records
-    const [tasks, updates, alerts] = await Promise.all([
+    // Retrieve related records and field attachments
+    const [tasks, rawUpdates, alerts, rawAttachments] = await Promise.all([
       Task.find({ projectId: id }).populate("assignedTo", "name email").sort({ createdAt: -1 }).lean(),
       ProgressUpdate.find({ projectId: id })
         .populate("submittedBy", "name role")
         .sort({ recordedAt: -1 })
         .lean(),
       Alert.find({ projectId: id }).sort({ createdAt: -1 }).lean(),
+      Attachment.find({ projectId: id })
+        .populate("uploadedBy", "name role")
+        .sort({ createdAt: -1 })
+        .lean(),
     ]);
+
+    const attachments = await Promise.all(
+      rawAttachments.map(async (att) => ({
+        ...att,
+        _id: att._id.toString(),
+        url: await generatePresignedViewUrl(att.s3Key),
+      }))
+    );
+
+    // Map attachments to updates if recordType is PROGRESS_UPDATE
+    const attachmentsByUpdate = new Map<string, typeof attachments>();
+    attachments.forEach((att) => {
+      if (att.recordType === "PROGRESS_UPDATE" && att.recordId) {
+        const recId = att.recordId.toString();
+        if (!attachmentsByUpdate.has(recId)) attachmentsByUpdate.set(recId, []);
+        attachmentsByUpdate.get(recId)?.push(att);
+      }
+    });
+
+    const updates = rawUpdates.map((u) => ({
+      ...u,
+      _id: u._id.toString(),
+      attachments: attachmentsByUpdate.get(u._id.toString()) || [],
+    }));
 
     const health = analyzeProjectHealth({
       startDate: project.startDate,
@@ -69,6 +98,7 @@ export async function GET(
         health,
         tasks,
         progressUpdates: updates,
+        attachments,
         alerts,
       },
     });
@@ -156,6 +186,7 @@ export async function PATCH(
 
     // Update allowable fields
     if (data.name !== undefined) existingProject.name = data.name;
+    if (data.projectCode !== undefined) existingProject.projectCode = data.projectCode;
     if (data.description !== undefined) existingProject.description = data.description;
     if (data.category !== undefined) existingProject.category = data.category;
     if (data.location !== undefined) existingProject.location = data.location;

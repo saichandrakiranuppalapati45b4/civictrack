@@ -14,6 +14,7 @@ import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { LoadingSpinner } from "@/components/ui/LoadingState";
+import { LocationCoordinatePicker } from "@/components/gis/LocationCoordinatePicker";
 import {
   updateProjectSchema,
   UpdateProjectInput,
@@ -39,10 +40,15 @@ export default function EditProjectPage() {
     register,
     handleSubmit,
     reset,
+    setValue,
+    watch,
     formState: { errors },
   } = useForm<UpdateProjectInput>({
     resolver: zodResolver(updateProjectSchema),
   });
+
+  const watchedCoords = watch("coordinates");
+  const watchedLocation = watch("location");
 
   useEffect(() => {
     // 1. Check session & role
@@ -259,7 +265,7 @@ export default function EditProjectPage() {
             {/* Section 2: Location */}
             <div className="space-y-4 pt-4 border-t border-border">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                2. Location &amp; Coordinates
+                2. Location &amp; Geographic Coordinates
               </h4>
 
               <div>
@@ -278,6 +284,25 @@ export default function EditProjectPage() {
                 )}
               </div>
 
+              {/* Interactive GIS Coordinate Picker */}
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Interactive GIS Map Positioning
+                </label>
+                <LocationCoordinatePicker
+                  initialLatitude={watchedCoords?.latitude}
+                  initialLongitude={watchedCoords?.longitude}
+                  initialLocation={watchedLocation}
+                  onCoordinatesChange={(coords) => {
+                    setValue("coordinates.latitude", coords.latitude, { shouldDirty: true, shouldValidate: true });
+                    setValue("coordinates.longitude", coords.longitude, { shouldDirty: true, shouldValidate: true });
+                  }}
+                  onLocationChange={(loc) => {
+                    setValue("location", loc, { shouldDirty: true, shouldValidate: true });
+                  }}
+                />
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -286,7 +311,7 @@ export default function EditProjectPage() {
                   <input
                     type="number"
                     step="any"
-                    className="w-full bg-slate-50 border border-border rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="w-full bg-slate-50 border border-border rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-mono"
                     {...register("coordinates.latitude", {
                       setValueAs: (v) => (v === "" ? undefined : parseFloat(v)),
                     })}
@@ -299,7 +324,7 @@ export default function EditProjectPage() {
                   <input
                     type="number"
                     step="any"
-                    className="w-full bg-slate-50 border border-border rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="w-full bg-slate-50 border border-border rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-mono"
                     {...register("coordinates.longitude", {
                       setValueAs: (v) => (v === "" ? undefined : parseFloat(v)),
                     })}

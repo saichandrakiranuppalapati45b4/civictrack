@@ -4,6 +4,10 @@ export interface IProgressUpdate extends Document {
   projectId: Types.ObjectId;
   submittedBy: Types.ObjectId;
   percentage: number;
+  previousPercentage?: number;
+  workCompleted?: string;
+  issues?: string;
+  linkedTasks?: Types.ObjectId[];
   notes: string;
   mediaUrls: string[];
   recordedAt: Date;
@@ -32,6 +36,19 @@ const ProgressUpdateSchema = new Schema<IProgressUpdate>(
       min: 0,
       max: 100,
     },
+    previousPercentage: {
+      type: Number,
+      min: 0,
+      max: 100,
+    },
+    workCompleted: { type: String, trim: true },
+    issues: { type: String, trim: true },
+    linkedTasks: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "Task",
+      },
+    ],
     notes: { type: String, required: true, trim: true },
     mediaUrls: [{ type: String, trim: true }],
     recordedAt: { type: Date, default: Date.now },

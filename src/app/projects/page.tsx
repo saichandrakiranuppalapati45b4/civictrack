@@ -13,6 +13,8 @@ import {
   Edit3,
   ExternalLink,
   AlertCircle,
+  MapPin,
+  Table as TableIcon,
 } from "lucide-react";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { Card } from "@/components/ui/Card";
@@ -21,6 +23,8 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonTableRows, LoadingSpinner } from "@/components/ui/LoadingState";
+import { DashboardMap } from "@/components/gis/DashboardMap";
+import { GeoJsonImportModal } from "@/components/gis/GeoJsonImportModal";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { PROJECT_CATEGORIES, PROJECT_STATUSES } from "@/lib/validations/project";
 import { ProjectItem, UserSession } from "@/types";
@@ -49,6 +53,8 @@ function ProjectsTableContent() {
   const [sortBy, setSortBy] = useState(searchParams.get("sortBy") || "deadline");
   const [sortOrder, setSortOrder] = useState(searchParams.get("sortOrder") || "asc");
   const [page, setPage] = useState(parseInt(searchParams.get("page") || "1", 10));
+  const [viewMode, setViewMode] = useState<"table" | "map">("table");
+  const [showImportModal, setShowImportModal] = useState(false);
 
   // Delete confirmation modal state
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
@@ -145,18 +151,54 @@ function ProjectsTableContent() {
               Complete oversight of civil infrastructure, municipal assets, and vendor execution
             </p>
           </div>
-          {currentUser && currentUser.role !== "FIELD_STAFF" && (
-            <Link href="/projects/new">
-              <Button variant="primary" size="md">
-                <Plus className="w-4 h-4 mr-1.5" />
-                Register New Project
-              </Button>
-            </Link>
-          )}
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-xs">
+              <button
+                type="button"
+                onClick={() => setViewMode("table")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition-all ${
+                  viewMode === "table"
+                    ? "bg-surface text-slate-900 shadow-2xs"
+                    : "text-slate-500 hover:text-slate-900"
+                }`}
+              >
+                <TableIcon className="w-3.5 h-3.5" />
+                <span>Table View</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("map")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition-all ${
+                  viewMode === "map"
+                    ? "bg-surface text-primary shadow-2xs"
+                    : "text-slate-500 hover:text-slate-900"
+                }`}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>GIS Map View</span>
+              </button>
+            </div>
+
+            {currentUser && currentUser.role !== "FIELD_STAFF" && (
+              <Link href="/projects/new">
+                <Button variant="primary" size="md">
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Register New Project
+                </Button>
+              </Link>
+            )}
+          </div>
         </div>
 
-        {/* Filters and Search Bar */}
-        <Card className="p-4 bg-surface">
+        {viewMode === "map" ? (
+          <DashboardMap
+            currentUser={currentUser}
+            onOpenImportModal={() => setShowImportModal(true)}
+          />
+        ) : (
+          <>
+            {/* Filters and Search Bar */}
+            <Card className="p-4 bg-surface">
           <form
             onSubmit={handleSearchSubmit}
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
@@ -302,10 +344,15 @@ function ProjectsTableContent() {
                       >
                         {/* Project Name and Location */}
                         <td className="py-3.5 px-4 max-w-xs">
-                          <div className="flex items-start gap-1.5">
+                          <div className="flex items-start gap-1.5 flex-wrap">
                             {project.isDemo && (
                               <span className="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 tracking-wider">
                                 DEMO
+                              </span>
+                            )}
+                            {project.projectCode && (
+                              <span className="shrink-0 text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                {project.projectCode}
                               </span>
                             )}
                             <Link
@@ -452,6 +499,8 @@ function ProjectsTableContent() {
             </div>
           </Card>
         )}
+        </>
+        )}
       </div>
 
       {/* Delete Confirmation Modal */}
@@ -492,6 +541,14 @@ function ProjectsTableContent() {
           </div>
         </div>
       )}
+
+      {/* Verified Ward Boundary Import Modal */}
+      <GeoJsonImportModal
+        isOpen={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        onImportSuccess={() => fetchProjects()}
+        currentUser={currentUser}
+      />
     </DashboardShell>
   );
 }
