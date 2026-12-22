@@ -1,20 +1,31 @@
 import { NextResponse } from "next/server";
+import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
-import { Project, Alert, ProgressUpdate, User, Vendor } from "@/models";
+import {
+  Project,
+  Alert,
+  ProgressUpdate,
+  User,
+  Vendor,
+  Task,
+  Asset,
+  Maintenance,
+} from "@/models";
 import { requireAuth, AuthError } from "@/lib/auth/session";
 import { analyzeProjectHealth } from "@/lib/calculations";
 
 // Ensure related Mongoose models are registered for populate queries
-void [User, Vendor];
+void [User, Vendor, Task, Asset, Maintenance];
 
 export async function GET() {
   try {
     // Verify authentication
-    await requireAuth();
+    const session = await requireAuth();
 
     await connectDB();
 
     const now = new Date();
+    const userObjectId = new mongoose.Types.ObjectId(session.userId);
 
     // Fetch all active (non-deleted) projects
     const allProjects = await Project.find({ isDeleted: { $ne: true } })
@@ -23,13 +34,99 @@ export async function GET() {
       .sort({ createdAt: -1 })
       .lean();
 
+    const activeProjectIds = allProjects.map((p) => p._id);
     const totalProjects = allProjects.length;
+
+    // Fetch task, vendor, asset, and maintenance stats tailored to role
+    const [
+      openTasks,
+      inProgressTasks,
+      completedTasks,
+      blockedTasks,
+      myAssignedTasks,
+      myCompletedTasks,
+      myProgressReports,
+      pendingMaintenance,
+      totalVendors,
+      totalAssets,
+    ] = await Promise.all([
+      Task.countDocuments({
+        projectId: { $in: activeProjectIds },
+        status: "PENDING",
+      }),
+      Task.countDocuments({
+        projectId: { $in: activeProjectIds },
+        status: "IN_PROGRESS",
+      }),
+      Task.countDocuments({
+        projectId: { $in: activeProjectIds },
+        status: "COMPLETED",
+      }),
+      Task.countDocuments({
+        projectId: { $in: activeProjectIds },
+        status: "BLOCKED",
+      }),
+      Task.countDocuments({
+        projectId: { $in: activeProjectIds },
+        assignedTo: userObjectId,
+        status: { $ne: "COMPLETED" },
+      }),
+      Task.countDocuments({
+        projectId: { $in: activeProjectIds },
+        assignedTo: userObjectId,
+        status: "COMPLETED",
+      }),
+      ProgressUpdate.countDocuments({
+        projectId: { $in: activeProjectIds },
+        submittedBy: userObjectId,
+      }),
+      Maintenance.countDocuments({
+        status: { $in: ["PENDING", "SCHEDULED", "IN_PROGRESS"] },
+      }),
+      session.role === "ADMIN"
+        ? Vendor.countDocuments({ status: "ACTIVE" })
+        : Promise.resolve(undefined),
+      session.role === "ADMIN"
+        ? Asset.countDocuments({})
+        : Promise.resolve(undefined),
+    ]);
+
+    const roleStats = {
+      totalVendors,
+      totalAssets,
+      openTasks,
+      inProgressTasks,
+      completedTasks,
+      blockedTasks,
+      myAssignedTasks,
+      myCompletedTasks,
+      myProgressReports,
+      pendingMaintenance,
+    };
+
+    const assignedTasks =
+      session.role === "FIELD_STAFF" || session.role === "OFFICIAL"
+        ? await Task.find({
+            projectId: { $in: activeProjectIds },
+            ...(session.role === "FIELD_STAFF"
+              ? { assignedTo: userObjectId }
+              : {}),
+          })
+            .populate("projectId", "name projectCode")
+            .populate("assignedTo", "name email role")
+            .sort({ dueDate: 1, createdAt: -1 })
+            .limit(8)
+            .lean()
+        : [];
 
     // Empty state check
     if (totalProjects === 0) {
       return NextResponse.json({
         success: true,
         isEmpty: true,
+        role: session.role,
+        roleStats,
+        assignedTasks,
         summary: {
           totalProjects: 0,
           activeProjects: 0,
@@ -142,7 +239,7 @@ export async function GET() {
       };
     });
 
-    // Upcoming deadlines (within next 45 days or overdue, sorted by deadline asc)
+    // Upcoming deadlines (sorted by deadline asc)
     const upcomingDeadlines = enrichedProjects
       .filter((p) => p.status !== "COMPLETED")
       .sort(
@@ -154,15 +251,25 @@ export async function GET() {
     // Recent 5 projects
     const recentProjects = enrichedProjects.slice(0, 5);
 
-    // Alerts query
-    const criticalAlerts = await Alert.find({ isResolved: false })
+    // Active project alerts only (exclude soft-deleted projects)
+    const criticalAlerts = await Alert.find({
+      isResolved: false,
+      projectId: { $in: activeProjectIds },
+    })
       .populate("projectId", "name")
-      .sort({ severity: -1, createdAt: -1 })
+      .sort({ createdAt: -1 })
       .limit(5)
       .lean();
 
-    // Progress updates query
-    const recentProgressUpdates = await ProgressUpdate.find()
+    // Progress updates (for FIELD_STAFF prioritize their own submissions)
+    const progressFilter: Record<string, unknown> = {
+      projectId: { $in: activeProjectIds },
+    };
+    if (session.role === "FIELD_STAFF") {
+      progressFilter.submittedBy = userObjectId;
+    }
+
+    const recentProgressUpdates = await ProgressUpdate.find(progressFilter)
       .populate("submittedBy", "name role")
       .populate("projectId", "name")
       .sort({ recordedAt: -1 })
@@ -172,6 +279,9 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       isEmpty: false,
+      role: session.role,
+      roleStats,
+      assignedTasks,
       summary: {
         totalProjects,
         activeProjects,
@@ -197,13 +307,11 @@ export async function GET() {
         { status: error.statusCode }
       );
     }
-    const errorMessage =
-      error instanceof Error ? error.message : "Failed to generate dashboard data";
     console.error("GET /api/dashboard failed:", error instanceof Error ? error.stack || error.message : error);
     return NextResponse.json(
       {
         success: false,
-        error: errorMessage,
+        error: "Failed to generate dashboard data",
       },
       { status: 500 }
     );

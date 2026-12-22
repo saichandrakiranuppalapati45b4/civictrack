@@ -226,9 +226,25 @@ export interface ProjectItem {
   updatedAt: string;
 }
 
+export interface DashboardRoleStats {
+  totalVendors?: number;
+  totalAssets?: number;
+  openTasks: number;
+  inProgressTasks: number;
+  completedTasks: number;
+  blockedTasks: number;
+  myAssignedTasks: number;
+  myCompletedTasks: number;
+  myProgressReports: number;
+  pendingMaintenance: number;
+}
+
 export interface DashboardResponse {
   success: boolean;
   isEmpty: boolean;
+  role?: UserSession["role"];
+  roleStats?: DashboardRoleStats;
+  assignedTasks?: TaskItem[];
   summary: {
     totalProjects: number;
     activeProjects: number;

@@ -136,22 +136,631 @@ export default function DashboardPage() {
 
   // Mandatory: If database is empty, display proper empty state instead of fabricated stats
   if (data.isEmpty) {
+    const emptyRole = data.role || currentUser?.role || "ADMIN";
+    const isFieldStaff = emptyRole === "FIELD_STAFF";
     return (
-      <DashboardShell pageTitle="Executive Dashboard" currentUser={currentUser}>
+      <DashboardShell
+        pageTitle={
+          isFieldStaff
+            ? "Field Operations Dashboard"
+            : emptyRole === "OFFICIAL"
+              ? "Operations Dashboard"
+              : "Executive Dashboard"
+        }
+        currentUser={currentUser}
+      >
         <div className="max-w-2xl mx-auto py-12">
           <EmptyState
             title="No Municipal Projects Registered"
-            description="The municipal database currently contains no project records. Register your first infrastructure project to begin tracking budgets, milestones, and vendor progress."
-            actionLabel="Register First Municipal Project"
-            onAction={() => router.push("/projects/new")}
+            description={
+              isFieldStaff
+                ? "There are currently no active municipal projects assigned for field inspection. Check back once an administrator or official registers a project."
+                : "The municipal database currently contains no project records. Register your first infrastructure project to begin tracking budgets, milestones, and vendor progress."
+            }
+            actionLabel={
+              isFieldStaff ? undefined : "Register First Municipal Project"
+            }
+            onAction={
+              isFieldStaff ? undefined : () => router.push("/projects/new")
+            }
           />
         </div>
       </DashboardShell>
     );
   }
 
-  const { summary } = data;
+  const { summary, roleStats, assignedTasks = [] } = data;
+  const role = data.role || currentUser?.role || "ADMIN";
 
+  // ---------------------------------------------------------------------------
+  // FIELD_STAFF Dashboard — focused on assigned tasks & on-site inspections
+  // ---------------------------------------------------------------------------
+  if (role === "FIELD_STAFF") {
+    return (
+      <DashboardShell
+        pageTitle="Field Operations Dashboard"
+        breadcrumbs={[{ label: "Field Overview" }]}
+        currentUser={currentUser}
+      >
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                Field Inspection &amp; Task Console
+              </h2>
+              <p className="text-xs text-slate-500">
+                {currentUser?.department || "Municipal Field Inspection Unit"} &bull; Assigned work packages, site updates, and active locations
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <Link href="/tasks">
+                <Button variant="outline" size="sm">
+                  My Tasks
+                </Button>
+              </Link>
+              <Link href="/progress">
+                <Button variant="primary" size="sm">
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Log Field Progress
+                </Button>
+              </Link>
+            </div>
+          </div>
+
+          {/* Field KPIs */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <Card className="p-4 bg-surface">
+              <div className="flex items-center justify-between text-slate-500 mb-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider">
+                  Assigned Tasks
+                </span>
+                <Clock className="w-4 h-4 text-primary" />
+              </div>
+              <div className="text-2xl font-bold text-primary">
+                {roleStats?.myAssignedTasks ?? 0}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">Open for you</p>
+            </Card>
+
+            <Card className="p-4 bg-surface">
+              <div className="flex items-center justify-between text-slate-500 mb-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider">
+                  Completed by Me
+                </span>
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              </div>
+              <div className="text-2xl font-bold text-emerald-600">
+                {roleStats?.myCompletedTasks ?? 0}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">Verified tasks</p>
+            </Card>
+
+            <Card className="p-4 bg-surface">
+              <div className="flex items-center justify-between text-slate-500 mb-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider">
+                  My Site Reports
+                </span>
+                <FileCheck2 className="w-4 h-4 text-indigo-600" />
+              </div>
+              <div className="text-2xl font-bold text-indigo-700">
+                {roleStats?.myProgressReports ?? 0}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">Submitted logs</p>
+            </Card>
+
+            <Card className="p-4 bg-surface">
+              <div className="flex items-center justify-between text-slate-500 mb-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider">
+                  Active Sites
+                </span>
+                <FolderKanban className="w-4 h-4 text-slate-400" />
+              </div>
+              <div className="text-2xl font-bold text-slate-900">
+                {summary.activeProjects}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">In execution</p>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* My Assigned Work Packages */}
+            <div className="lg:col-span-2">
+              <Card className="h-full flex flex-col">
+                <CardHeader>
+                  <div>
+                    <CardTitle>My Assigned Work Packages</CardTitle>
+                    <CardDescription>
+                      Tasks assigned directly to your inspection account
+                    </CardDescription>
+                  </div>
+                  <Link
+                    href="/tasks"
+                    className="text-xs font-medium text-primary hover:underline flex items-center gap-1"
+                  >
+                    Open Task Board
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </CardHeader>
+
+                {assignedTasks.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-10 text-center">
+                    No tasks are currently assigned to you.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto flex-1">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-border">
+                        <tr>
+                          <th className="py-2.5 px-3">Task</th>
+                          <th className="py-2.5 px-3">Project</th>
+                          <th className="py-2.5 px-3">Status</th>
+                          <th className="py-2.5 px-3">Progress</th>
+                          <th className="py-2.5 px-3">Due</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/60">
+                        {assignedTasks.map((task) => (
+                          <tr key={task._id} className="hover:bg-slate-50/80">
+                            <td className="py-3 px-3 font-medium text-slate-900">
+                              {task.title}
+                            </td>
+                            <td className="py-3 px-3 text-slate-600">
+                              {task.projectId?._id ? (
+                                <Link
+                                  href={`/projects/${task.projectId._id}`}
+                                  className="hover:text-primary hover:underline"
+                                >
+                                  {task.projectId.name}
+                                </Link>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <StatusBadge status={task.status} />
+                            </td>
+                            <td className="py-3 px-3 min-w-[110px]">
+                              <ProgressBar
+                                value={task.completionPercentage ?? 0}
+                                size="sm"
+                              />
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap text-slate-500">
+                              {task.dueDate ? formatDate(task.dueDate) : "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            </div>
+
+            {/* Active Sites for Reporting */}
+            <div>
+              <Card className="h-full">
+                <CardHeader>
+                  <div>
+                    <CardTitle>Active Project Sites</CardTitle>
+                    <CardDescription>
+                      Tap a site to review details or log updates
+                    </CardDescription>
+                  </div>
+                </CardHeader>
+                <div className="space-y-2.5">
+                  {data.recentProjects.map((p) => (
+                    <Link
+                      key={p._id}
+                      href={`/projects/${p._id}`}
+                      className="block p-3 rounded-lg border border-border bg-slate-50/50 hover:bg-blue-50/40 transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-xs font-semibold text-slate-900 truncate">
+                          {p.name}
+                        </span>
+                        <span className="text-[11px] font-bold text-primary shrink-0">
+                          {p.completionPercentage}%
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {p.location}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </Card>
+            </div>
+          </div>
+
+          {/* My Recent Field Telemetry */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <FileCheck2 className="w-4 h-4 text-emerald-600" />
+                <div>
+                  <CardTitle>My Recent Inspection Reports</CardTitle>
+                  <CardDescription>
+                    Progress logs submitted from your field account
+                  </CardDescription>
+                </div>
+              </div>
+              <Link
+                href="/progress"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Submit New Update
+              </Link>
+            </CardHeader>
+            <div className="space-y-3">
+              {data.recentProgressUpdates.length === 0 ? (
+                <p className="text-xs text-slate-400 py-6 text-center">
+                  You have not submitted any field progress reports yet.
+                </p>
+              ) : (
+                data.recentProgressUpdates.map((update: ProgressUpdateItem) => (
+                  <div
+                    key={update._id}
+                    className="p-3 rounded-lg border border-border bg-slate-50/50"
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-semibold text-xs text-slate-900">
+                        {update.projectId?.name || "Project Update"}
+                      </span>
+                      <span className="text-xs font-bold text-primary">
+                        {update.percentage}% Completed
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 line-clamp-2">
+                      {update.notes}
+                    </p>
+                    <div className="mt-2 text-[10px] text-slate-400">
+                      Recorded {formatDate(update.recordedAt)}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </Card>
+        </div>
+      </DashboardShell>
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // OFFICIAL Dashboard — operations, milestones, tasks & field coordination
+  // ---------------------------------------------------------------------------
+  if (role === "OFFICIAL") {
+    return (
+      <DashboardShell
+        pageTitle="Operations Dashboard"
+        breadcrumbs={[{ label: "Operations" }]}
+        currentUser={currentUser}
+      >
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+                Project Official Operations Console
+              </h2>
+              <p className="text-xs text-slate-500">
+                {currentUser?.department || "Department Engineering"} &bull; Milestone tracking, work packages, and site coordination
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <Link href="/tasks">
+                <Button variant="outline" size="sm">
+                  Manage Tasks
+                </Button>
+              </Link>
+              <Link href="/projects/new">
+                <Button variant="primary" size="sm">
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Register Project
+                </Button>
+              </Link>
+            </div>
+          </div>
+
+          {/* Operational KPIs */}
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+            <Card className="p-4 bg-surface">
+              <div className="flex items-center justify-between text-slate-500 mb-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider">
+                  Active Projects
+                </span>
+                <TrendingUp className="w-4 h-4 text-primary" />
+              </div>
+              <div className="text-2xl font-bold text-primary">
+                {summary.activeProjects}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">
+                of {summary.totalProjects} total
+              </p>
+            </Card>
+
+            <Card className="p-4 bg-surface">
+              <div className="flex items-center justify-between text-slate-500 mb-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider">
+                  Delayed / Risk
+                </span>
+                <AlertTriangle className="w-4 h-4 text-rose-600" />
+              </div>
+              <div className="text-2xl font-bold text-rose-600">
+                {summary.delayedProjects}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">Needs attention</p>
+            </Card>
+
+            <Card className="p-4 bg-surface">
+              <div className="flex items-center justify-between text-slate-500 mb-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider">
+                  Open Tasks
+                </span>
+                <Clock className="w-4 h-4 text-amber-600" />
+              </div>
+              <div className="text-2xl font-bold text-amber-700">
+                {(roleStats?.openTasks ?? 0) + (roleStats?.inProgressTasks ?? 0)}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">
+                {roleStats?.inProgressTasks ?? 0} in progress
+              </p>
+            </Card>
+
+            <Card className="p-4 bg-surface">
+              <div className="flex items-center justify-between text-slate-500 mb-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider">
+                  Blocked Tasks
+                </span>
+                <AlertCircle className="w-4 h-4 text-rose-500" />
+              </div>
+              <div className="text-2xl font-bold text-slate-900">
+                {roleStats?.blockedTasks ?? 0}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">Escalations</p>
+            </Card>
+
+            <Card className="p-4 bg-surface">
+              <div className="flex items-center justify-between text-slate-500 mb-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider">
+                  Maintenance Due
+                </span>
+                <FolderKanban className="w-4 h-4 text-slate-400" />
+              </div>
+              <div className="text-2xl font-bold text-slate-900">
+                {roleStats?.pendingMaintenance ?? 0}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-1">Pending jobs</p>
+            </Card>
+
+            <Card className="p-4 bg-surface">
+              <div className="flex items-center justify-between text-slate-500 mb-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider">
+                  Avg Progress
+                </span>
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              </div>
+              <div className="text-2xl font-bold text-slate-900">
+                {summary.overallCompletion}%
+              </div>
+              <ProgressBar
+                value={summary.overallCompletion}
+                showLabel={false}
+                size="sm"
+                className="mt-2"
+              />
+            </Card>
+          </div>
+
+          <DashboardMap
+            currentUser={currentUser}
+            onOpenImportModal={() => setShowImportModal(true)}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Active Work Packages Queue */}
+            <div className="lg:col-span-2">
+              <Card className="h-full flex flex-col">
+                <CardHeader>
+                  <div>
+                    <CardTitle>Active Work Packages Queue</CardTitle>
+                    <CardDescription>
+                      Coordinate engineering milestones across project teams
+                    </CardDescription>
+                  </div>
+                  <Link
+                    href="/tasks"
+                    className="text-xs font-medium text-primary hover:underline flex items-center gap-1"
+                  >
+                    View All Tasks
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </CardHeader>
+                {assignedTasks.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-8 text-center">
+                    No active work packages registered.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto flex-1">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-border">
+                        <tr>
+                          <th className="py-2.5 px-3">Task</th>
+                          <th className="py-2.5 px-3">Project</th>
+                          <th className="py-2.5 px-3">Status</th>
+                          <th className="py-2.5 px-3">Assigned To</th>
+                          <th className="py-2.5 px-3">Due</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/60">
+                        {assignedTasks.map((task) => (
+                          <tr key={task._id} className="hover:bg-slate-50/80">
+                            <td className="py-3 px-3 font-medium text-slate-900">
+                              {task.title}
+                            </td>
+                            <td className="py-3 px-3 text-slate-600">
+                              {task.projectId?._id ? (
+                                <Link
+                                  href={`/projects/${task.projectId._id}`}
+                                  className="hover:text-primary hover:underline"
+                                >
+                                  {task.projectId.name}
+                                </Link>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <StatusBadge status={task.status} />
+                            </td>
+                            <td className="py-3 px-3 text-slate-600">
+                              {task.assignedTo?.name || "Unassigned"}
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap text-slate-500">
+                              {task.dueDate ? formatDate(task.dueDate) : "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            </div>
+
+            {/* Upcoming Milestones */}
+            <div>
+              <Card className="h-full">
+                <CardHeader>
+                  <div>
+                    <CardTitle>Upcoming Milestones</CardTitle>
+                    <CardDescription>
+                      Target deadlines requiring engineering follow-up
+                    </CardDescription>
+                  </div>
+                  <Calendar className="w-4 h-4 text-slate-400" />
+                </CardHeader>
+                <div className="space-y-3">
+                  {data.upcomingDeadlines.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-6 text-center">
+                      No urgent upcoming deadlines.
+                    </p>
+                  ) : (
+                    data.upcomingDeadlines.map((p) => {
+                      const remaining = p.health?.remainingDays || 0;
+                      const isUrgent = remaining <= 14;
+                      return (
+                        <div
+                          key={p._id}
+                          className="p-3 rounded-lg border border-border bg-slate-50/50"
+                        >
+                          <div className="flex items-start justify-between gap-2 mb-1">
+                            <Link
+                              href={`/projects/${p._id}`}
+                              className="text-xs font-semibold text-slate-900 hover:text-primary line-clamp-1"
+                            >
+                              {p.name}
+                            </Link>
+                            <HealthBadge healthStatus={p.health?.healthStatus} />
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] text-slate-500 mt-2">
+                            <span>Target: {formatDate(p.deadline)}</span>
+                            <span
+                              className={`font-semibold ${remaining < 0 ? "text-rose-600" : isUrgent ? "text-amber-600" : "text-slate-700"}`}
+                            >
+                              {remaining < 0
+                                ? `${Math.abs(remaining)} days overdue`
+                                : `${remaining} days left`}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </Card>
+            </div>
+          </div>
+
+          {/* Completion Chart & Field Telemetry */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Project Completion: Actual vs Expected</CardTitle>
+                  <CardDescription>
+                    Field progress vs schedule benchmarks across active works
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              <ProjectCompletionChart data={data.completionChartData} />
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <FileCheck2 className="w-4 h-4 text-emerald-600" />
+                  <div>
+                    <CardTitle>Recent Field Telemetry</CardTitle>
+                    <CardDescription>
+                      Latest inspection updates submitted by field staff
+                    </CardDescription>
+                  </div>
+                </div>
+                <Link
+                  href="/progress"
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Inspection Feed
+                </Link>
+              </CardHeader>
+              <div className="space-y-3">
+                {data.recentProgressUpdates.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">
+                    No field progress reports submitted yet.
+                  </p>
+                ) : (
+                  data.recentProgressUpdates.map((update: ProgressUpdateItem) => (
+                    <div
+                      key={update._id}
+                      className="p-3 rounded-lg border border-border bg-slate-50/50"
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-semibold text-xs text-slate-900">
+                          {update.projectId?.name || "Project Update"}
+                        </span>
+                        <span className="text-xs font-bold text-primary">
+                          {update.percentage}% Completed
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 line-clamp-2">
+                        {update.notes}
+                      </p>
+                      <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
+                        <span>Submitted by: {update.submittedBy?.name || "Field Inspector"}</span>
+                        <span>{formatDate(update.recordedAt)}</span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </Card>
+          </div>
+        </div>
+
+        <GeoJsonImportModal
+          isOpen={showImportModal}
+          onClose={() => setShowImportModal(false)}
+          onImportSuccess={() => fetchDashboard()}
+          currentUser={currentUser}
+        />
+      </DashboardShell>
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // ADMIN Dashboard — full executive portfolio, budgets, vendors, assets & GIS
+  // ---------------------------------------------------------------------------
   return (
     <DashboardShell
       pageTitle="Municipal Executive Dashboard"

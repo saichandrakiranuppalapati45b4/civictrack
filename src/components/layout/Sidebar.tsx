@@ -26,6 +26,7 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
   badge?: string;
   badgeVariant?: "primary" | "warning" | "danger";
+  roles?: UserSession["role"][];
 }
 
 interface NavSection {
@@ -33,44 +34,82 @@ interface NavSection {
   items: NavItem[];
 }
 
-const navSections: NavSection[] = [
-  {
-    title: "Core Oversight",
-    items: [
-      { name: "Executive Dashboard", href: "/dashboard", icon: LayoutDashboard },
-      { name: "Capital Projects", href: "/projects", icon: FolderKanban },
-    ],
-  },
-  {
-    title: "Field Operations",
-    items: [
-      { name: "Work Packages & Tasks", href: "/tasks", icon: CheckSquare },
-      { name: "Progress Monitoring", href: "/progress", icon: Activity },
-    ],
-  },
-  {
-    title: "Resources & Assets",
-    items: [
-      { name: "Contractors & Vendors", href: "/vendors", icon: Building2 },
-      { name: "Municipal Assets", href: "/assets", icon: Boxes },
-      { name: "Equipment Maintenance", href: "/maintenance", icon: Wrench },
-    ],
-  },
-  {
-    title: "Governance & Safety",
-    items: [
-      {
-        name: "Alerts & Risk Flags",
-        href: "/alerts",
-        icon: AlertTriangle,
-        badge: "Live",
-        badgeVariant: "danger",
-      },
-      { name: "Audit Reports", href: "/reports", icon: FileBarChart },
-      { name: "System Settings", href: "/settings", icon: Settings },
-    ],
-  },
-];
+function getDashboardLabel(role?: UserSession["role"]) {
+  if (role === "FIELD_STAFF") return "Field Dashboard";
+  if (role === "OFFICIAL") return "Operations Dashboard";
+  return "Executive Dashboard";
+}
+
+function buildNavSections(role?: UserSession["role"]): NavSection[] {
+  const allSections: NavSection[] = [
+    {
+      title: "Core Oversight",
+      items: [
+        {
+          name: getDashboardLabel(role),
+          href: "/dashboard",
+          icon: LayoutDashboard,
+        },
+        { name: "Capital Projects", href: "/projects", icon: FolderKanban },
+      ],
+    },
+    {
+      title: "Field Operations",
+      items: [
+        { name: "Work Packages & Tasks", href: "/tasks", icon: CheckSquare },
+        { name: "Progress Monitoring", href: "/progress", icon: Activity },
+      ],
+    },
+    {
+      title: "Resources & Assets",
+      items: [
+        {
+          name: "Contractors & Vendors",
+          href: "/vendors",
+          icon: Building2,
+          roles: ["ADMIN", "OFFICIAL"],
+        },
+        { name: "Municipal Assets", href: "/assets", icon: Boxes },
+        { name: "Equipment Maintenance", href: "/maintenance", icon: Wrench },
+      ],
+    },
+    {
+      title: "Governance & Safety",
+      items: [
+        {
+          name: "Alerts & Risk Flags",
+          href: "/alerts",
+          icon: AlertTriangle,
+          badge: "Live",
+          badgeVariant: "danger",
+        },
+        {
+          name: "Audit Reports",
+          href: "/reports",
+          icon: FileBarChart,
+          roles: ["ADMIN", "OFFICIAL"],
+        },
+        {
+          name: "System Settings",
+          href: "/settings",
+          icon: Settings,
+          roles: ["ADMIN"],
+        },
+      ],
+    },
+  ];
+
+  if (!role) return allSections;
+
+  return allSections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter(
+        (item) => !item.roles || item.roles.includes(role)
+      ),
+    }))
+    .filter((section) => section.items.length > 0);
+}
 
 interface SidebarProps {
   isOpen: boolean;
@@ -80,6 +119,7 @@ interface SidebarProps {
 
 export function Sidebar({ isOpen, onClose, currentUser }: SidebarProps) {
   const pathname = usePathname();
+  const navSections = buildNavSections(currentUser?.role);
 
   return (
     <>
