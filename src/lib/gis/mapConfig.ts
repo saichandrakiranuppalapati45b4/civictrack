@@ -1,4 +1,18 @@
-import { StyleSpecification } from "maplibre-gl";
+import { StyleSpecification, setWorkerUrl } from "maplibre-gl";
+
+export const MAPLIBRE_WORKER_URL = "/maplibre-gl-worker.mjs";
+
+let workerConfigured = false;
+
+/**
+ * Configures MapLibre GL to load its self-contained ES module worker
+ * from /public instead of relying on Webpack's internal worker bundling.
+ */
+export function ensureMapLibreWorker(): void {
+  if (typeof window === "undefined" || workerConfigured) return;
+  setWorkerUrl(MAPLIBRE_WORKER_URL);
+  workerConfigured = true;
+}
 
 /**
  * Returns the MapLibre GL style specification for CivicTrack.

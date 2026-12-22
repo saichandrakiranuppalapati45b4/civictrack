@@ -20,11 +20,35 @@ export async function GET(request: NextRequest) {
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
     const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") || "15", 10)));
 
+    // Exclude tasks belonging to soft-deleted or removed projects
+    const activeProjects = await Project.find({ isDeleted: { $ne: true } })
+      .select("_id")
+      .lean();
+    const activeProjectIds = activeProjects.map((p) => p._id);
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const filter: Record<string, any> = {};
 
     if (projectId && projectId !== "ALL" && mongoose.Types.ObjectId.isValid(projectId)) {
+      const requestedId = projectId.toString();
+      const isActive = activeProjectIds.some((id) => id.toString() === requestedId);
+      if (!isActive) {
+        return NextResponse.json({
+          success: true,
+          tasks: [],
+          pagination: {
+            total: 0,
+            page,
+            limit,
+            totalPages: 1,
+            hasPrevPage: false,
+            hasNextPage: false,
+          },
+        });
+      }
       filter.projectId = new mongoose.Types.ObjectId(projectId);
+    } else {
+      filter.projectId = { $in: activeProjectIds };
     }
 
     if (status && status !== "ALL") {

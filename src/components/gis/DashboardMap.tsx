@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { getMapLibreStyle } from "@/lib/gis/mapConfig";
+import { getMapLibreStyle, ensureMapLibreWorker } from "@/lib/gis/mapConfig";
 import {
   DEFAULT_MUNICIPAL_CENTER,
   DEFAULT_MUNICIPAL_ZOOM,
@@ -118,6 +118,8 @@ export function DashboardMap({
   // Initialize MapLibre GL instance
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
+
+    ensureMapLibreWorker();
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,

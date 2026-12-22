@@ -285,9 +285,13 @@ export async function DELETE(
     project.deletedBy = new mongoose.Types.ObjectId(session.userId);
     await project.save();
 
+    // Remove associated tasks so no orphaned work packages remain when a project is deleted
+    const deletedTasksResult = await Task.deleteMany({ projectId: project._id });
+
     return NextResponse.json({
       success: true,
       message: `Project "${project.name}" has been deleted successfully`,
+      deletedTasksCount: deletedTasksResult.deletedCount ?? 0,
     });
   } catch (error) {
     if (error instanceof AuthError) {

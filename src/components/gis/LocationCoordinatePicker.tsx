@@ -11,7 +11,11 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { getMapLibreStyle, VIJAYAWADA_LANDMARKS } from "@/lib/gis/mapConfig";
+import {
+  getMapLibreStyle,
+  ensureMapLibreWorker,
+  VIJAYAWADA_LANDMARKS,
+} from "@/lib/gis/mapConfig";
 import {
   validateCoordinates,
   DEFAULT_MUNICIPAL_CENTER,
@@ -118,6 +122,8 @@ export function LocationCoordinatePicker({
   // Initialize MapLibre GL once on mount
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
+
+    ensureMapLibreWorker();
 
     const initialCenter: [number, number] =
       initialLongitude !== undefined && initialLatitude !== undefined
